@@ -1,51 +1,12 @@
-const products = [
-  {
-    id: 1,
-    title: "Remera Rex",
-    price: 1000,
-    category: "remeras",
-    categoryType: 1,
-  },
-  {
-    id: 2,
-    title: "Pantalón Rex",
-    price: 2000,
-    category: "pantalones",
-    categoryType: 2,
-  },
-  {
-    id: 3,
-    title: "Zapatillas Rex",
-    price: 3000,
-    category: "zapatillas",
-    categoryType: 3,
-  },
-  {
-    id: 4,
-    title: "Remera Rex",
-    price: 1000,
-    category: "remeras",
-    categoryType: 1,
-  },
-  {
-    id: 5,
-    title: "Pantalón Rex",
-    price: 2000,
-    category: "pantalones",
-    categoryType: 2,
-  },
-  {
-    id: 6,
-    title: "Zapatillas Rex",
-    price: 3000,
-    category: "zapatillas",
-    categoryType: 3,
-  },
-];
+import * as productsModel from "../models/products.model.js";
 
 // getAllProducts con filtros opcionales de categoría y precio máximo
-export const getAllProducts = ({ category, maxPrice, categoryType } = {}) => {
-  let filteredProducts = products;
+export const getAllProducts = async ({
+  category,
+  maxPrice,
+  categoryType,
+} = {}) => {
+  let filteredProducts = await productsModel.getAllProducts();
 
   if (category) {
     // Si se proporciona un filtro de categoría, filtrar los productos por esa categoría
@@ -60,20 +21,21 @@ export const getAllProducts = ({ category, maxPrice, categoryType } = {}) => {
       (product) => product.price <= Number(maxPrice),
     );
   }
-    if (categoryType) {
-      // Si se proporciona un filtro de tipo de categoría, filtrar los productos por ese tipo
-      filteredProducts = filteredProducts.filter(
-        (product) => product.categoryType === Number(categoryType)
-      );
-    };
+  if (categoryType) {
+    // Si se proporciona un filtro de tipo de categoría, filtrar los productos por ese tipo
+    filteredProducts = filteredProducts.filter(
+      (product) => product.categoryType === Number(categoryType),
+    );
+  }
 
   return filteredProducts;
 };
 
 // getCategories devuelve un array de objetos con la cantidad de productos por cada categoryType
-export const getCategories = () => {
+export const getCategories = async () => {
   const groups = new Map();
 
+  const products = await productsModel.getAllProducts();
   products.forEach(({ category, categoryType }) => {
     // Si es la primera vez que vemos este categoryType, creamos su grupo
     if (!groups.has(categoryType)) {
@@ -88,34 +50,35 @@ export const getCategories = () => {
 };
 
 // getProductById devuelve un producto por su id
-export const getProductById = (id) => {
-  return products.find((product) => product.id === Number(id));
+export const getProductById = async (id) => {
+  return await productsModel.getProductById(id);
 };
 
 // createProduct agrega un nuevo producto
-export const createProduct = ({ title, price, category }) => {
-// Normalizar la categoría a minúsculas y sin espacios
-    const normalizedCategory = category.trim().toLowerCase(); // Normalizar la categoría a minúsculas y sin espacios
-    const existingProduct = products.find((p) => p.category === normalizedCategory); // Verificar si ya existe un producto con la misma categoría
-// Asignar un categoryType basado en la categoría existente o crear uno nuevo
-    const categoryType = existingProduct 
-        ? existingProduct.categoryType 
-        : Math.max(0, ...products.map((p) => p.categoryType)) + 1; // Asignar un nuevo categoryType si no existe un producto con la misma categoría
-    
-// Obtener el último ID de los productos existentes y crear un nuevo producto con el siguiente ID
-    const lastID =
-    products.length > 0
-      ? Math.max(...products.map((product) => product.id))
-      : 0; // Obtener el último ID de los productos existentes
-  
-    const newProduct = {
-    id: lastID + 1,
+export const createProduct = async ({ title, price, category }) => {
+  // Ahora los productos vienen de Firestore, no de un array local
+  const products = await productsModel.getAllProducts();
+
+  const normalizedCategory = category.trim().toLowerCase();
+
+  const existingProduct = products.find(
+    (p) => p.category === normalizedCategory,
+  );
+  const categoryType = existingProduct
+    ? existingProduct.categoryType
+    : Math.max(0, ...products.map((p) => p.categoryType)) + 1;
+
+  // El modelo guarda el producto en Firestore y devuelve el creado, con su id
+  return productsModel.saveProduct({
     title,
     price: Number(price),
     category: normalizedCategory,
     categoryType,
-  }; // Crear un nuevo producto con el siguiente ID
-  
-  products.push(newProduct); // Agregar el nuevo producto al array de productos
-  return newProduct; // Devolver el nuevo producto creado
+  });
 };
+
+// eliminar un producto por su id
+export const deleteProduct = async (id) => {
+  return productsModel.deleteProduct(id);
+};
+
